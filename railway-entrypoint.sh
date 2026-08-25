@@ -63,6 +63,14 @@ export MW_DB_USER="${MW_DB_USER:-mediawiki}"
 
 link_settings() {
 	ln -sfn /opt/mediawiki/LocalSettings.php "$IP/LocalSettings.php"
+	# Apache serves as www-data, not as the root this script runs as, and a
+	# configuration file it cannot read is indistinguishable from a wiki that was
+	# never installed. Prove it here rather than in the browser.
+	if ! su -s /bin/sh -c "test -r $IP/LocalSettings.php" www-data; then
+		log "FATAL: www-data cannot read $IP/LocalSettings.php"
+		ls -la /opt/mediawiki "$IP/LocalSettings.php" >&2 || true
+		exit 1
+	fi
 }
 
 # --- Uploads ---------------------------------------------------------------

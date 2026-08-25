@@ -41,11 +41,17 @@ RUN set -eux; \
 # /wiki/$1 article path this deployment uses. Our own conf replaces it.
 RUN a2disconf short-url
 
+# Create the directory first: a parent BuildKit has to invent for a COPY takes the
+# copied file's mode, so /opt/mediawiki would come out 0644 and www-data — the user
+# Apache actually serves as — could not traverse it. LocalSettings.php then reads as
+# missing and MediaWiki serves its setup page on an otherwise healthy container.
+RUN mkdir -p /opt/mediawiki/bin
+
 COPY LocalSettings.php /opt/mediawiki/LocalSettings.php
 COPY healthz.php /var/www/html/z-railway-healthz.php
 COPY bin/ /opt/mediawiki/bin/
 COPY railway-entrypoint.sh /usr/local/bin/railway-entrypoint.sh
-RUN chmod 0755 /usr/local/bin/railway-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/railway-entrypoint.sh; chmod -R a+rX /opt/mediawiki
 
 # Fail the build, not the container, on a typo in any of the above.
 RUN set -eux; \
