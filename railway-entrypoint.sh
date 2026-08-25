@@ -214,10 +214,14 @@ run_jobs() {
 		>/dev/null 2>&1 &
 	log "health endpoint listening on port ${PORT}"
 
+	# --wait blocks until work arrives instead of polling, so jobs are picked up
+	# immediately and an idle queue does not fill the log; --maxtime bounds the run
+	# so the heartbeat above still refreshes on a quiet wiki.
 	log "draining the job queue"
 	while true; do
 		date +%s > "$heartbeat"
 		php "$IP/maintenance/run.php" runJobs \
+			--wait \
 			--maxjobs "${MW_JOBS_MAX:-200}" \
 			--maxtime "${MW_JOBS_MAX_TIME:-300}" \
 			|| log "runJobs exited non-zero; retrying"
