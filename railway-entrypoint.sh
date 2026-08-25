@@ -128,6 +128,13 @@ Alias /healthz /var/www/html/z-railway-healthz.php
 	RewriteEngine On
 	# Articles live at /wiki/<title>; MediaWiki reads the title back out of REQUEST_URI.
 	RewriteRule ^/?wiki(/.*)?\$ %{DOCUMENT_ROOT}/index.php [L,QSA]
+
+	# Thumbnails are written when a page is parsed, but MultimediaViewer and
+	# responsive srcset ask for widths no page ever parsed. Those land on a file
+	# that does not exist yet, so hand them to MediaWiki's own handler rather than
+	# answering 404 for an image the wiki can perfectly well render.
+	RewriteCond %{REQUEST_FILENAME} !-f
+	RewriteRule ^/?images/thumb/[0-9a-f]/[0-9a-f][0-9a-f]/([^/]+)/([0-9]+)px-.*\$ %{DOCUMENT_ROOT}/thumb_handler.php [L,QSA]
 </Directory>
 
 # The quota is eight cores and ~7.6 GB, not the host's 48; prefork's stock 150
