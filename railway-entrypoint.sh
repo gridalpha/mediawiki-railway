@@ -51,7 +51,7 @@ fi
 
 # --- Configuration ---------------------------------------------------------
 # LocalSettings.php ships in the image and reads its values from the environment.
-# The installer refuses to run while it is in place, so it is linked in afterwards.
+# The installer refuses to run while it is in place, so it is copied in afterwards.
 
 require MW_DB_PASSWORD
 require MW_SECRET_KEY
@@ -61,16 +61,14 @@ export MW_DB_PORT="${MW_DB_PORT:-3306}"
 export MW_DB_NAME="${MW_DB_NAME:-mediawiki}"
 export MW_DB_USER="${MW_DB_USER:-mediawiki}"
 
-link_settings() {
-	ln -sfn /opt/mediawiki/LocalSettings.php "$IP/LocalSettings.php"
-	# Apache serves as www-data, not as the root this script runs as, and a
-	# configuration file it cannot read is indistinguishable from a wiki that was
-	# never installed. Prove it here rather than in the browser.
-	if ! su -s /bin/sh -c "test -r $IP/LocalSettings.php" www-data; then
-		log "FATAL: www-data cannot read $IP/LocalSettings.php"
-		ls -la /opt/mediawiki "$IP/LocalSettings.php" >&2 || true
-		exit 1
-	fi
+install_settings() {
+	# A real file owned by the user Apache serves as, not a symlink into /opt: a
+	# configuration MediaWiki cannot read is indistinguishable from a wiki that was
+	# never installed — it quietly serves the setup page on a green container.
+	rm -f "$IP/LocalSettings.php"
+	install -o www-data -g www-data -m 0640 \
+		/opt/mediawiki/LocalSettings.php "$IP/LocalSettings.php"
+	log "configuration installed: $(stat -c '%n %A %U:%G %s bytes' "$IP/LocalSettings.php")"
 }
 
 # --- Uploads ---------------------------------------------------------------
@@ -193,7 +191,7 @@ run_web() {
 		log "installer finished"
 	fi
 
-	link_settings
+	install_settings
 
 	log "applying pending schema updates"
 	php "$IP/maintenance/run.php" update --quick
@@ -203,7 +201,7 @@ run_web() {
 }
 
 run_jobs() {
-	link_settings
+	install_settings
 
 	local heartbeat="${MW_JOBS_HEARTBEAT:-/tmp/mw-jobs-heartbeat}"
 	export MW_JOBS_HEARTBEAT="$heartbeat"
